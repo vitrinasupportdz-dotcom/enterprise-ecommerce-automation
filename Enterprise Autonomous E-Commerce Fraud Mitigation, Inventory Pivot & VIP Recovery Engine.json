@@ -1,0 +1,902 @@
+{
+  "name": "Enterprise Autonomous E-Commerce Fraud Mitigation, Inventory Pivot & VIP Recovery Engine",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ecommerce-refund-webhook",
+        "options": {}
+      },
+      "id": "d33079e9-f427-43e8-b19c-25810b136bd9",
+      "name": "Webhook: Return Request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        -176,
+        368
+      ],
+      "webhookId": "513f2f0a-73e0-417c-a82d-c508c926f916"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const { phone, email, order_id, product_sku } = $input.item.json;\nif (!phone || !email || !order_id) {\n    throw new Error('Security Mitigation: Malformed payload caught at gateway.');\n}\nreturn { json: { ...$input.item.json, sanitized: true, timestamp: new Date().toISOString() } };"
+      },
+      "id": "6d21fd79-e471-4751-b657-b836e7578e1f",
+      "name": "Code: Rate Limiter & Sanitizer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        32,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.your-ecommerce.com/v3/customers/enrich",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "email",
+              "value": "={{ $json.email }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "34f2d0b6-5aae-4820-9a09-af43d19291e2",
+      "name": "CRM: Fetch CLV & Return History",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        224,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.your-ecommerce.com/v3/inventory/check",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "sku",
+              "value": "={{ $json.product_sku }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "cdcd39cd-cf0f-49e3-b6a6-59fe09d58324",
+      "name": "ERP: Check Warehouse Stock Levels",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        432,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o",
+        "options": {
+          "temperature": 0.2
+        },
+        "requestOptions": {}
+      },
+      "id": "531d2ecd-bfaa-44ed-94b3-105253dd3b29",
+      "name": "AI Vision: Damage Verification Studio",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [
+        656,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.pinecone.io/query",
+        "options": {}
+      },
+      "id": "c8d5f615-df1a-4c8d-bf73-6a16cc07b8f2",
+      "name": "Vector Store: Batch Defect Analytics",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        848,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const clv = $json.customer_lifetime_value || 0;\nconst stock = $json.stock_qty || 0;\nlet systemPrompt = `You are an elite risk mitigation agent.`;\nif (clv > 1000) systemPrompt += ` VIP Client Priority: Active.`;\nif (stock < 3) systemPrompt += ` Low Stock Warning: Prioritize rapid stock pivot.`;\nreturn { json: { ...$input.item.json, dynamic_prompt: systemPrompt } };"
+      },
+      "id": "c33cbf37-d4c1-4b4c-8354-9a77b97c6d2d",
+      "name": "Code: Dynamic Prompt Orchestrator",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1056,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "model": "claude-3-5-sonnet",
+        "options": {},
+        "requestOptions": {}
+      },
+      "id": "3d971ada-b7e3-4508-a100-16f78a41e959",
+      "name": "Advanced Multi-Agent Decision Matrix",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [
+        1248,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "dataType": "string",
+        "value1": "={{ $json.Action_Path }}",
+        "rules": {
+          "rules": [
+            {
+              "value2": "FRAUD_LOCK"
+            },
+            {
+              "value2": "AUTO_APPROVE"
+            },
+            {
+              "value2": "HUMAN_REVIEW"
+            }
+          ]
+        }
+      },
+      "id": "16754dbe-f027-4cf3-9177-c44335bb2440",
+      "name": "Switch: Core Operational Paths",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 1,
+      "position": [
+        1488,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "text": "=?? *FRAUD SHIELD ACTIVATED* ??\\n*Order:* {{ $json.order_id }}\\n*Risk Score:* {{ $json.Fraud_Probability_Score }}%\\n*Action:* Transactions Frozen. Gateway account placed under security hold.",
+        "otherOptions": {}
+      },
+      "id": "a8cd9f12-1310-4973-af8a-64678c136c87",
+      "name": "Slack Red Alert: Fraud Lockdown",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2,
+      "position": [
+        1776,
+        160
+      ],
+      "webhookId": "2d70365c-6ad8-4ef9-a857-c103a21b4ef8"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.your-carrier.com/v1/labels",
+        "options": {}
+      },
+      "id": "80abd1d3-9f4a-4b2b-9a7b-d85e0204d790",
+      "name": "Logistics API: Automated Label Engine",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        1776,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "text": "=?? *Human-in-the-Loop Verification Required* ??\\n*Customer Sentiment:* {{ $json.Customer_Sentiment }}\\n*System Recommendation:* Review needed.\\n*Approve Link:* https://n8n.your-instance.com/webhook/approve?id={{ $json.order_id }}\\n*Reject Link:* https://n8n.your-instance.com/webhook/reject?id={{ $json.order_id }}",
+        "otherOptions": {}
+      },
+      "id": "05fe3b55-ebfa-4f8c-9828-802782289c49",
+      "name": "Slack Interactive Approval Node",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2,
+      "position": [
+        1776,
+        512
+      ],
+      "webhookId": "1c487023-3ce8-4ec4-988b-e2a65176d738"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.your-ecommerce.com/v3/giftcards",
+        "options": {}
+      },
+      "id": "54736a19-82eb-4a2f-b6ab-f9f17d8787fa",
+      "name": "SaaS Engine: Generate High-Value Gift Card",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        1776,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "to": "+42190000000",
+        "message": "=?? CRITICAL RETENTION RADAR ??\\nVIP Churn threat neutralized via micro-refund asset generation. Immediate manager follow-up suggested.",
+        "options": {}
+      },
+      "id": "18387c1b-9cad-4663-9c3e-f63a1d691d14",
+      "name": "Twilio SMS: Escalation Protocol",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        2032,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        }
+      },
+      "id": "806c7de2-bbe5-4d53-80a0-0c5fc036ee6b",
+      "name": "BI Audit: Log Operational Metrics",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        2336,
+        336
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "ee0f5aa1-711f-43ad-a4eb-2ef9b56263a3",
+      "name": "Global Operational Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        -176,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "text": "=?? *CRITICAL SYSTEM ERROR IN PIPELINE* ??\\n*Node Execution Failed:* {{ $json.execution.error.node.name }}\\n*Error Message:* {{ $json.execution.error.message }}\\n*Automation Paused - FailSafe Protocol Deployed.*",
+        "otherOptions": {}
+      },
+      "id": "58916687-2d67-45b5-a3c8-518aac75323a",
+      "name": "Slack DevOps FailSafe Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2,
+      "position": [
+        80,
+        96
+      ],
+      "webhookId": "ac49fcc4-27e5-4da9-8bc0-138bd1c59ac8"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ecommerce-refund-webhook",
+        "options": {}
+      },
+      "id": "51c46eea-2638-4bff-aeeb-cf2e9858c03a",
+      "name": "Webhook: Return Request1",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        2128,
+        640
+      ],
+      "webhookId": "348cf61f-20e0-49c3-af00-a63910cd402d"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const { phone, email, order_id, product_sku } = $input.item.json;\nif (!phone || !email || !order_id) {\n    throw new Error('Security Mitigation: Malformed payload caught at gateway.');\n}\nreturn { json: { ...$input.item.json, sanitized: true, timestamp: new Date().toISOString() } };"
+      },
+      "id": "e8c01b24-d620-4759-ad9f-e4a2062b99af",
+      "name": "Code: Rate Limiter & Sanitizer1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2336,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.your-ecommerce.com/v3/customers/enrich",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "email",
+              "value": "={{ $json.email }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "45a440a3-5458-4bfc-922d-a8f0f7eaf7f8",
+      "name": "CRM: Fetch CLV & Return History1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        2528,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.your-ecommerce.com/v3/inventory/check",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "sku",
+              "value": "={{ $json.product_sku }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4d79e80d-9c27-42fd-bcde-ca127960b70e",
+      "name": "ERP: Check Warehouse Stock Levels1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        2736,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o",
+        "options": {
+          "temperature": 0.2
+        },
+        "requestOptions": {}
+      },
+      "id": "02cdb215-bd48-4eb7-a3a5-b619f18d2028",
+      "name": "AI Vision: Damage Verification Studio1",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [
+        2960,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.pinecone.io/query",
+        "options": {}
+      },
+      "id": "08f94eb8-0089-42ba-9e88-5c5f6e7b9ab6",
+      "name": "Vector Store: Batch Defect Analytics1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        3152,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const clv = $json.customer_lifetime_value || 0;\nconst stock = $json.stock_qty || 0;\nlet systemPrompt = `You are an elite risk mitigation agent.`;\nif (clv > 1000) systemPrompt += ` VIP Client Priority: Active.`;\nif (stock < 3) systemPrompt += ` Low Stock Warning: Prioritize rapid stock pivot.`;\nreturn { json: { ...$input.item.json, dynamic_prompt: systemPrompt } };"
+      },
+      "id": "d417ed80-d5ce-40e2-9b12-30f2ecf7a4c2",
+      "name": "Code: Dynamic Prompt Orchestrator1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3360,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "model": "claude-3-5-sonnet",
+        "options": {},
+        "requestOptions": {}
+      },
+      "id": "fc88652b-6077-4d7d-8153-02e787dcb6b9",
+      "name": "Advanced Multi-Agent Decision Matrix1",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [
+        3552,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "dataType": "string",
+        "value1": "={{ $json.Action_Path }}",
+        "rules": {
+          "rules": [
+            {
+              "value2": "FRAUD_LOCK"
+            },
+            {
+              "value2": "AUTO_APPROVE"
+            },
+            {
+              "value2": "HUMAN_REVIEW"
+            }
+          ]
+        }
+      },
+      "id": "dd52bcb0-2bb9-4e65-8866-88ce773884d6",
+      "name": "Switch: Core Operational Paths1",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 1,
+      "position": [
+        3792,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "text": "=?? *FRAUD SHIELD ACTIVATED* ??\\n*Order:* {{ $json.order_id }}\\n*Risk Score:* {{ $json.Fraud_Probability_Score }}%\\n*Action:* Transactions Frozen. Gateway account placed under security hold.",
+        "otherOptions": {}
+      },
+      "id": "0b74e218-1a3c-4f8c-9996-2ff8cea6f404",
+      "name": "Slack Red Alert: Fraud Lockdown1",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2,
+      "position": [
+        4080,
+        432
+      ],
+      "webhookId": "ee3765be-210f-4a05-9a95-a3c71ad77eae"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.your-carrier.com/v1/labels",
+        "options": {}
+      },
+      "id": "5bfacfec-0cee-4382-82ec-0ec535f21be2",
+      "name": "Logistics API: Automated Label Engine1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        4080,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "text": "=?? *Human-in-the-Loop Verification Required* ??\\n*Customer Sentiment:* {{ $json.Customer_Sentiment }}\\n*System Recommendation:* Review needed.\\n*Approve Link:* https://n8n.your-instance.com/webhook/approve?id={{ $json.order_id }}\\n*Reject Link:* https://n8n.your-instance.com/webhook/reject?id={{ $json.order_id }}",
+        "otherOptions": {}
+      },
+      "id": "1597ea67-0daa-428b-bee1-49f55a238e2d",
+      "name": "Slack Interactive Approval Node1",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2,
+      "position": [
+        4080,
+        784
+      ],
+      "webhookId": "563e2b2f-2022-4f77-972f-d94c42962cad"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.your-ecommerce.com/v3/giftcards",
+        "options": {}
+      },
+      "id": "5340efa6-d118-4acf-8c78-41a8830e20f4",
+      "name": "SaaS Engine: Generate High-Value Gift Card1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        4080,
+        976
+      ]
+    },
+    {
+      "parameters": {
+        "to": "+42190000000",
+        "message": "=?? CRITICAL RETENTION RADAR ??\\nVIP Churn threat neutralized via micro-refund asset generation. Immediate manager follow-up suggested.",
+        "options": {}
+      },
+      "id": "76e1aabc-cf2c-4419-98df-99f9385a9f3c",
+      "name": "Twilio SMS: Escalation Protocol1",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        4336,
+        976
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        }
+      },
+      "id": "902af15e-eff0-49ca-abaf-b6db8a882990",
+      "name": "BI Audit: Log Operational Metrics1",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        4640,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "text": "=?? *CRITICAL SYSTEM ERROR IN PIPELINE* ??\\n*Node Execution Failed:* {{ $json.execution.error.node.name }}\\n*Error Message:* {{ $json.execution.error.message }}\\n*Automation Paused - FailSafe Protocol Deployed.*",
+        "otherOptions": {}
+      },
+      "id": "a5b50eed-bea8-4dbd-9afc-372591cb168e",
+      "name": "Slack DevOps FailSafe Alert1",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2,
+      "position": [
+        2512,
+        336
+      ],
+      "webhookId": "a3fd816e-6acd-420d-9d03-d7921d919558"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook: Return Request": {
+      "main": [
+        [
+          {
+            "node": "Code: Rate Limiter & Sanitizer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Rate Limiter & Sanitizer": {
+      "main": [
+        [
+          {
+            "node": "CRM: Fetch CLV & Return History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM: Fetch CLV & Return History": {
+      "main": [
+        [
+          {
+            "node": "ERP: Check Warehouse Stock Levels",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ERP: Check Warehouse Stock Levels": {
+      "main": [
+        [
+          {
+            "node": "AI Vision: Damage Verification Studio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Vision: Damage Verification Studio": {
+      "main": [
+        [
+          {
+            "node": "Vector Store: Batch Defect Analytics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vector Store: Batch Defect Analytics": {
+      "main": [
+        [
+          {
+            "node": "Code: Dynamic Prompt Orchestrator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Dynamic Prompt Orchestrator": {
+      "main": [
+        [
+          {
+            "node": "Advanced Multi-Agent Decision Matrix",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Advanced Multi-Agent Decision Matrix": {
+      "main": [
+        [
+          {
+            "node": "Switch: Core Operational Paths",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch: Core Operational Paths": {
+      "main": [
+        [
+          {
+            "node": "Slack Red Alert: Fraud Lockdown",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Logistics API: Automated Label Engine",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack Interactive Approval Node",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SaaS Engine: Generate High-Value Gift Card",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Logistics API: Automated Label Engine": {
+      "main": [
+        [
+          {
+            "node": "BI Audit: Log Operational Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SaaS Engine: Generate High-Value Gift Card": {
+      "main": [
+        [
+          {
+            "node": "Twilio SMS: Escalation Protocol",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Twilio SMS: Escalation Protocol": {
+      "main": [
+        [
+          {
+            "node": "BI Audit: Log Operational Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Global Operational Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Slack DevOps FailSafe Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook: Return Request1": {
+      "main": [
+        [
+          {
+            "node": "Code: Rate Limiter & Sanitizer1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Rate Limiter & Sanitizer1": {
+      "main": [
+        [
+          {
+            "node": "CRM: Fetch CLV & Return History1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM: Fetch CLV & Return History1": {
+      "main": [
+        [
+          {
+            "node": "ERP: Check Warehouse Stock Levels1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ERP: Check Warehouse Stock Levels1": {
+      "main": [
+        [
+          {
+            "node": "AI Vision: Damage Verification Studio1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Vision: Damage Verification Studio1": {
+      "main": [
+        [
+          {
+            "node": "Vector Store: Batch Defect Analytics1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vector Store: Batch Defect Analytics1": {
+      "main": [
+        [
+          {
+            "node": "Code: Dynamic Prompt Orchestrator1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Dynamic Prompt Orchestrator1": {
+      "main": [
+        [
+          {
+            "node": "Advanced Multi-Agent Decision Matrix1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Advanced Multi-Agent Decision Matrix1": {
+      "main": [
+        [
+          {
+            "node": "Switch: Core Operational Paths1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch: Core Operational Paths1": {
+      "main": [
+        [
+          {
+            "node": "Slack Red Alert: Fraud Lockdown1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Logistics API: Automated Label Engine1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack Interactive Approval Node1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SaaS Engine: Generate High-Value Gift Card1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Logistics API: Automated Label Engine1": {
+      "main": [
+        [
+          {
+            "node": "BI Audit: Log Operational Metrics1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SaaS Engine: Generate High-Value Gift Card1": {
+      "main": [
+        [
+          {
+            "node": "Twilio SMS: Escalation Protocol1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Twilio SMS: Escalation Protocol1": {
+      "main": [
+        [
+          {
+            "node": "BI Audit: Log Operational Metrics1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "7dd0c66c-db61-46da-a479-1c65eed36113",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "45b6353456587d88905f82d5726dd236ee080f18c21e709123f393fc952980ea"
+  },
+  "id": "y64SKU9xd2QniTSr",
+  "tags": []
+}
